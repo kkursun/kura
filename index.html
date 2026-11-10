@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Kura Çekimi · ERÜ TIP League</title>
+    <meta name="description" content="16 takım, 4 torba, 4 maç — 3D canlı kura çekimi." />
+    <meta name="theme-color" content="#121016" />
+    <meta property="og:title" content="Kura Çekimi · ERÜ TIP League" />
+    <meta property="og:description" content="16 takım, 4 torba, her takım 4 maç — 3D canlı kura çekimi." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M4 32a28 28 0 0 1 56 0z' fill='%23b794ff'/%3E%3Cpath d='M4 32a28 28 0 0 0 56 0z' fill='%23f3f1f8'/%3E%3Crect x='3' y='29' width='58' height='6' rx='3' fill='%231a1820'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/style.css" />
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
+    </script>
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" /></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" /></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5.5v13l9-6.5zM16.5 5.5H19v13h-2.5z" fill="currentColor" /></symbol>
+      <symbol id="i-finish" viewBox="0 0 24 24"><path d="M4 5.5v13l7.5-6.5zM12 5.5v13l7.5-6.5z" fill="currentColor" /></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 0 7 7h-2.2A4.8 4.8 0 1 1 12 7.2c1.3 0 2.5.5 3.4 1.4L13 11h6V5l-2 2A7 7 0 0 0 12 5z" fill="currentColor" /></symbol>
+      <symbol id="i-pots" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></symbol>
+      <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2" /></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2" /><circle cx="6" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2" /><circle cx="18" cy="18.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2" /><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1" stroke="currentColor" stroke-width="2" /></symbol>
+      <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4v14M7 18l-3-3M7 18l3-3M17 20V6M17 6l-3 3M17 6l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></symbol>
+    </svg>
+
+    <div class="app">
+      <div class="main-col">
+        <section class="stage" id="stage">
+          <canvas id="scene" aria-label="3D kura sahnesi"></canvas>
+          <div class="stage-fallback" id="fallback" hidden>
+            <p><b>3D sahne bu cihazda açılamadı.</b><br />Kura yine de çalışır — sonuçlar aşağıda görünür.</p>
+          </div>
+
+          <header class="topbar">
+            <div class="brand">
+              <div class="brand-title" id="brandTitle">ERÜ TIP League</div>
+              <div class="brand-sub">Kura Çekimi</div>
+            </div>
+            <div class="top-actions">
+              <button class="icon-btn" id="btnFullscreen" title="Tam ekran (F)" aria-label="Tam ekran"><svg><use href="#i-full" /></svg></button>
+              <button class="btn ghost" id="btnSetup"><svg><use href="#i-pots" /></svg><span>Torbalar</span></button>
+            </div>
+          </header>
+
+          <div class="controls" id="controls">
+            <button class="btn primary big" id="btnStart"><svg><use href="#i-play" /></svg><span>Kurayı Başlat</span></button>
+            <button class="btn" id="btnPause" title="Duraklat / devam (Boşluk)"><svg><use href="#i-pause" /></svg><span>Duraklat</span></button>
+            <button class="btn" id="btnStep" title="Sonraki top (→)"><svg><use href="#i-next" /></svg><span>Sonraki</span></button>
+            <button class="btn speed" id="btnSpeed" title="Hız">1×</button>
+            <button class="btn" id="btnFinish" title="Kalan kurayı anında tamamla"><svg><use href="#i-finish" /></svg><span>Bitir</span></button>
+            <button class="btn" id="btnRestart"><svg><use href="#i-redo" /></svg><span>Yeni kura</span></button>
+          </div>
+        </section>
+
+        <section class="drawpanel" id="drawPanel" aria-live="polite"></section>
+      </div>
+
+      <aside class="results">
+        <div class="results-head">
+          <div class="tabs" role="tablist">
+            <button role="tab" class="tab active" data-tab="matches" aria-selected="true">Eşleşmeler</button>
+            <button role="tab" class="tab" data-tab="fixture" aria-selected="false">Fikstür</button>
+            <button role="tab" class="tab" data-tab="log" aria-selected="false">Kura akışı</button>
+          </div>
+          <div class="results-actions">
+            <button class="icon-btn" id="btnCopy" title="Sonuçları metin olarak kopyala" aria-label="Kopyala"><svg><use href="#i-copy" /></svg></button>
+            <button class="icon-btn" id="btnShare" title="Sonuç linkini paylaş" aria-label="Paylaş"><svg><use href="#i-share" /></svg></button>
+          </div>
+        </div>
+        <div class="tabpanel" id="tab-matches" role="tabpanel"></div>
+        <div class="tabpanel" id="tab-fixture" role="tabpanel" hidden></div>
+        <div class="tabpanel" id="tab-log" role="tabpanel" hidden></div>
+      </aside>
+    </div>
+
+    <dialog id="setup" class="sheet">
+      <form method="dialog" class="sheet-inner" id="setupForm">
+        <header class="sheet-head">
+          <h2>Torbalar ve kural</h2>
+          <button type="button" class="icon-btn" data-close aria-label="Kapat"><svg><use href="#i-close" /></svg></button>
+        </header>
+        <div class="sheet-body">
+          <label class="field">
+            <span>Lig adı</span>
+            <input id="fTitle" maxlength="40" autocomplete="off" />
+          </label>
+
+          <div class="section-title">
+            <span>Torbalar</span>
+            <div class="pot-tools">
+              <button type="button" class="chip-btn" id="btnShufflePots">Rastgele dağıt</button>
+              <button type="button" class="chip-btn" id="btnSortPots">Alfabetik</button>
+              <button type="button" class="chip-btn" id="btnDefaultPots">Varsayılan</button>
+            </div>
+          </div>
+          <p class="hint">İsimlerin üstüne yazarak düzenleyebilirsin. İki takımın yerini değiştirmek için <svg class="inline-ico"><use href="#i-swap" /></svg> simgelerine sırayla dokun.</p>
+          <div class="pots-edit" id="potsEdit"></div>
+
+          <div class="section-title"><span>Kural</span></div>
+          <div class="rules">
+            <label class="rule">
+              <span>Kendi torbasından</span>
+              <select id="fOwn"></select>
+              <span>rakip</span>
+            </label>
+            <label class="rule">
+              <span>Diğer her torbadan</span>
+              <select id="fCross"></select>
+              <span>rakip</span>
+            </label>
+            <div class="rule-sum" id="ruleSum"></div>
+            <label class="check">
+              <input type="checkbox" id="fHA" />
+              <span>Ev sahibi / deplasman belirle <small>(her takım yarı yarıya)</small></span>
+            </label>
+          </div>
+          <div class="errors" id="setupErrors" role="alert"></div>
+        </div>
+        <footer class="sheet-foot">
+          <button type="button" class="btn ghost" data-close>Vazgeç</button>
+          <button type="button" class="btn" id="btnSave">Kaydet</button>
+          <button type="button" class="btn primary" id="btnSaveStart"><svg><use href="#i-play" /></svg><span>Kaydet ve başlat</span></button>
+        </footer>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
