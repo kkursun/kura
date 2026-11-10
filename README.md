@@ -37,10 +37,9 @@ Haftaların sırası rastgele belirlenir. İstenirse **ev sahibi / deplasman** d
 
 ## GitHub Pages'te yayınlama
 
-1. Bu dosyaları reponun `main` dalına koy (bu dal birleştirilmiş olmalı).
-2. GitHub'da **Settings → Pages** sayfasını aç.
-3. **Source: Deploy from a branch**, **Branch: `main`** ve **`/ (root)`** seç, sonra **Save**'e bas.
-4. 1–2 dakika içinde site `https://<kullanıcı-adı>.github.io/kura/` adresinde açılır.
+Site şu adreste yayında: **https://kkursun.github.io/kura/**
+
+Her push'tan sonra site kendiliğinden güncellenir, genelde 1 dakika sürer. Yayın, `.github/workflows/pages.yml` ile ya da Pages'in "Deploy from a branch" ayarıyla yapılır. Durumu reponun **Actions** sekmesinden takip edebilirsin.
 
 ## Yerelde deneme
 
