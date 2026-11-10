@@ -15,6 +15,7 @@ import { POT_COLORS, DEFAULT_TEAMS, DEFAULT_TITLE, defaultConfig, chunk } from '
 
 const STORE_CFG = 'kura:config:v1';
 const STORE_RES = 'kura:result:v1';
+const STORE_RUN = 'kura:run:v1'; // yarım kalan kura
 const SPEEDS = [1, 2, 4];
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -56,16 +57,14 @@ const S = {
   teams: [],
   mode: 'idle', // idle | running | paused | done
   steps: [],
-  index: 0,
   draw: null,
   live: null,
   fixture: null,
+  nextStep: null,
   speedIdx: 0,
-  stepOnce: false,
+  busy: false,
   finishing: false,
   cancel: false,
-  loop: null,
-  waiter: null,
   tab: 'matches',
   flash: null,
   shared: false,
@@ -130,19 +129,10 @@ function applyStep(st, animated) {
 }
 
 function applyTimeScale() {
-  if (!scene) return;
-  if (S.finishing) scene.timeScale = 1e5;
-  else if (S.mode === 'paused' && !S.stepOnce) scene.timeScale = 0;
-  else scene.timeScale = SPEEDS[S.speedIdx];
+  if (scene) scene.timeScale = S.finishing ? 1e5 : SPEEDS[S.speedIdx];
 }
 
-function wake() {
-  if (S.waiter) {
-    const w = S.waiter;
-    S.waiter = null;
-    w();
-  }
-}
+const countText = (n) => (n === 1 ? 'tek uygun top' : `${n} uygun top`);
 
 async function showBall(team, candidates, targetEl, onArrive) {
   if (scene && !S.finishing) {
@@ -163,12 +153,10 @@ async function animateStep(st) {
       renderResults();
     });
   } else {
-    const slot = panelNextSlot(st.pot);
+    const slot = $('.dp-opps .slot.active') || panelNextSlot(st.pot);
     const main = S.teams[st.team].name;
     setStatus(
-      `<b>${esc(main)}</b> için <b style="color:${potColor(st.pot)}">${fromPot(st.pot)}</b> rakip çekiliyor… <small>${
-        st.count === 1 ? 'tek uygun top' : `${st.count} uygun top`
-      }</small>`,
+      `<b>${esc(main)}</b> için <b style="color:${potColor(st.pot)}">${fromPot(st.pot)}</b> rakip çekiliyor… <small>${countText(st.count)}</small>`,
     );
     await showBall(st.opp, st.candidates, slot, () => {
       applyStep(st, true);
@@ -178,88 +166,117 @@ async function animateStep(st) {
   }
 }
 
-async function playLoop() {
-  while (S.index < S.steps.length && !S.finishing) {
-    if (S.mode === 'paused' && !S.stepOnce) {
-      await new Promise((r) => (S.waiter = r));
-      continue;
-    }
-    await animateStep(S.steps[S.index]);
-    S.index++;
-    if (S.stepOnce) {
-      S.stepOnce = false;
-      applyTimeScale();
-      renderControls();
-    }
-  }
-  if (S.cancel) return;
-  if (S.finishing) {
-    while (S.index < S.steps.length) applyStep(S.steps[S.index++], false);
-    if (scene) await scene.settle();
-  }
-  completeDraw();
+/* Her top yalnızca butona (ya da Boşluk / → tuşuna) basınca çekilir.
+   Rastgele seçim de o anda yapılır — kura önceden hesaplanmaz. */
+
+function saveRun() {
+  store.set(STORE_RUN, { cfg: S.config, s: compactSteps(S.steps) });
 }
 
 function startDraw() {
-  if (S.loop) return;
   const errs = validateConfig(S.config);
   if (errs.length) {
     toast(errs[0]);
     openSetup();
-    return;
+    return false;
   }
-  const d = new Draw(S.config, secureRandom);
-  S.steps = d.run();
-  S.draw = d;
-  S.teams = d.teams;
-  S.index = 0;
+  S.draw = new Draw(S.config, secureRandom);
+  S.teams = S.draw.teams;
+  S.steps = [];
   S.live = freshLive();
   S.fixture = null;
   S.flash = null;
+  S.nextStep = null;
   S.mode = 'running';
+  S.busy = false;
   S.finishing = false;
   S.cancel = false;
-  S.stepOnce = false;
   S.shared = false;
   clearHash();
   store.del(STORE_RES);
   if (scene) scene.resetBalls();
   applyTimeScale();
   renderAll();
-  S.loop = playLoop()
-    .catch((err) => {
-      console.error(err);
-      toast(`Hata: ${err.message}`);
-    })
-    .finally(() => {
-      S.loop = null;
-    });
+  return true;
 }
 
-function togglePause() {
-  if (S.mode === 'running') S.mode = 'paused';
-  else if (S.mode === 'paused') S.mode = 'running';
-  else return;
-  applyTimeScale();
-  wake();
+/** Sıradaki çekilişi hazırlar: buton yazısı, durum satırı, bekleyen yuva ve parlayan toplar. */
+function prepareNext() {
+  const pk = S.draw.peek();
+  S.nextStep = pk;
+  if (!pk) return;
+  if (pk.type === 'opp') {
+    panelNextSlot(pk.pot);
+    setStatus(
+      `Sıradaki: <b>${esc(S.teams[pk.team].name)}</b> için <b style="color:${potColor(pk.pot)}">${fromPot(pk.pot)}</b> rakip <small>${countText(
+        pk.candidates.length,
+      )}</small>`,
+    );
+  } else {
+    setStatus(`Sıradaki: <b style="color:${potColor(pk.pot)}">${fromPot(pk.pot)}</b> yeni takım <small>${pk.candidates.length} top</small>`);
+  }
+  if (scene) scene.highlight(pk.candidates, true);
+}
+
+function nextLabel() {
+  const pk = S.nextStep;
+  if (!pk) return 'Top çek';
+  return pk.type === 'main' ? `${fromPot(pk.pot)} takım çek` : `${fromPot(pk.pot)} rakip çek`;
+}
+
+async function drawNext() {
+  if (S.busy || S.finishing) return;
+  if (S.mode === 'idle') {
+    if (!startDraw()) return;
+  } else if (S.mode !== 'running') {
+    return;
+  }
+  const st = S.draw.next();
+  if (!st) {
+    completeDraw();
+    return;
+  }
+  S.steps.push(st);
+  saveRun();
+  S.busy = true;
   renderControls();
-  $('#drawPanel').classList.toggle('is-paused', S.mode === 'paused');
+  try {
+    await animateStep(st);
+  } catch (err) {
+    console.error(err);
+    toast(`Hata: ${err.message}`);
+  }
+  S.busy = false;
+  if (S.cancel) return;
+  if (S.finishing) {
+    await finishRest();
+    return;
+  }
+  prepareNext();
+  if (!S.nextStep) completeDraw();
+  else renderControls();
 }
 
-function stepOne() {
-  if (S.mode !== 'paused') return;
-  S.stepOnce = true;
-  applyTimeScale();
-  wake();
-}
-
-function finishNow() {
-  if (!S.loop) return;
+/** "Bitir": kalan topları animasyonsuz çeker. */
+async function finishNow() {
+  if (S.mode !== 'running' || S.finishing) return;
+  if (!confirm('Kalan tüm toplar animasyonsuz, hemen çekilsin mi?')) return;
   S.finishing = true;
-  if (S.mode === 'paused') S.mode = 'running';
   applyTimeScale();
-  wake();
   renderControls();
+  if (!S.busy) await finishRest();
+}
+
+async function finishRest() {
+  for (let st = S.draw.next(); st; st = S.draw.next()) {
+    S.steps.push(st);
+    applyStep(st, false);
+  }
+  if (scene) {
+    scene.highlight([], false);
+    await scene.settle();
+  }
+  completeDraw();
 }
 
 function cycleSpeed() {
@@ -268,39 +285,68 @@ function cycleSpeed() {
   renderControls();
 }
 
-async function cancelRun() {
-  if (!S.loop) return;
-  S.cancel = true;
-  S.finishing = true;
-  applyTimeScale();
-  wake();
-  await S.loop;
-  if (scene) await scene.settle();
-}
-
 async function restart() {
-  if (S.loop) {
+  if (S.mode === 'running') {
     if (!confirm('Devam eden kura iptal edilsin mi?')) return;
-    await cancelRun();
+    S.cancel = true;
+    S.finishing = true;
+    applyTimeScale();
+    while (S.busy) await sleep(30);
+    if (scene) await scene.settle();
   }
   resetToIdle();
   renderAll();
 }
 
+/** Sayfa yenilenirse / telefon sekmeyi kapatırsa yarım kalan kuraya devam et. */
+function resumeRun(run) {
+  const { draw, steps } = replaySteps(run.cfg, run.s, { partial: true });
+  draw.rng = secureRandom;
+  S.config = run.cfg;
+  S.draw = draw;
+  S.teams = draw.teams;
+  S.steps = steps;
+  S.mode = 'running';
+  S.live = freshLive();
+  steps.forEach((st) => applyStep(st, false));
+}
+
+function syncBallStates() {
+  if (!scene || !S.live || S.mode !== 'running') return;
+  S.teams.forEach((t) => scene.setDone(t.id, S.live.opps[t.id].length === perTeam()));
+}
+
+function panelRestore() {
+  const cur = S.live.current;
+  if (!cur) return;
+  panelBuild(cur.pot);
+  const el = $('#slotMain');
+  el.classList.remove('active');
+  el.classList.add('filled');
+  $('.nm', el).textContent = S.teams[cur.team].name;
+  for (const o of sortedOpps(cur.team)) {
+    const slot = $$(`.dp-opps .slot[data-pot="${S.teams[o].pot}"]:not(.filled)`)[0];
+    if (!slot) continue;
+    slot.classList.add('filled');
+    $('.nm', slot).textContent = S.teams[o].name;
+  }
+}
+
 function resetToIdle() {
   S.mode = 'idle';
   S.steps = [];
-  S.index = 0;
   S.draw = null;
   S.live = null;
   S.fixture = null;
   S.flash = null;
+  S.nextStep = null;
+  S.busy = false;
   S.cancel = false;
   S.finishing = false;
-  S.stepOnce = false;
   S.shared = false;
   S.teams = teamsOf(S.config);
   store.del(STORE_RES);
+  store.del(STORE_RUN);
   clearHash();
   if (scene) scene.resetBalls();
   applyTimeScale();
@@ -311,8 +357,10 @@ function completeDraw() {
   S.finishing = false;
   S.live.current = null;
   S.flash = null;
+  S.nextStep = null;
   S.fixture = buildFixture(S.draw, { homeAway: S.config.homeAway, rng: secureRandom });
   store.set(STORE_RES, payload());
+  store.del(STORE_RUN);
   applyTimeScale();
   if (scene) {
     scene.resetBalls();
@@ -373,7 +421,6 @@ function loadPayload(pl) {
   S.draw = draw;
   S.teams = draw.teams;
   S.steps = steps;
-  S.index = steps.length;
   S.mode = 'done';
   S.live = freshLive();
   steps.forEach((st) => applyStep(st, false));
@@ -489,15 +536,22 @@ function renderAll() {
 
 function renderControls() {
   const m = S.mode;
-  const live = m === 'running' || m === 'paused';
-  $('#btnStart').hidden = m !== 'idle';
-  $('#btnPause').hidden = !live;
-  $('#btnStep').hidden = m !== 'paused';
+  const live = m === 'running';
+  const btn = $('#btnDraw');
+  const waiting = live && (S.busy || S.finishing);
+  btn.hidden = !(m === 'idle' || live);
+  btn.disabled = waiting;
+  btn.classList.toggle('is-busy', waiting);
+  btn.innerHTML =
+    m === 'idle'
+      ? '<svg><use href="#i-play"/></svg><span>Kurayı Başlat</span>'
+      : waiting
+        ? '<span class="spinner" aria-hidden="true"></span><span>Çekiliyor…</span>'
+        : `<svg><use href="#i-play"/></svg><span>${nextLabel()}</span>`;
+  btn.title = m === 'idle' ? 'İlk topu çek (Boşluk)' : 'Sonraki topu çek (Boşluk / →)';
   $('#btnSpeed').hidden = !live;
   $('#btnFinish').hidden = !live;
   $('#btnRestart').hidden = m !== 'done';
-  $('#btnPause').innerHTML =
-    m === 'paused' ? '<svg><use href="#i-play"/></svg><span>Devam</span>' : '<svg><use href="#i-pause"/></svg><span>Duraklat</span>';
   $('#btnSpeed').textContent = `${SPEEDS[S.speedIdx]}×`;
   $('#btnFinish').disabled = S.finishing;
   $('#btnSetup').disabled = live;
@@ -523,7 +577,6 @@ function updateProgress() {
 
 function renderPanel() {
   const dp = $('#drawPanel');
-  dp.classList.toggle('is-paused', S.mode === 'paused');
   const c = S.config;
   if (S.mode === 'idle') {
     dp.innerHTML = `
@@ -532,7 +585,7 @@ function renderPanel() {
           <span>${S.teams.length} takım</span><span>${c.pots.length} torba</span><span>Takım başı ${perTeam()} maç</span><span>Toplam ${totalMatches()} maç</span>
         </div>
         <p>${ruleSentence(c)}</p>
-        <p class="muted">Torba 1’den başlayarak takımlar sırayla çekilir; rakipler yalnızca kuralı bozmayan (parlayan) toplar arasından çekilir — kura asla çıkmaza girmez. Torbaları düzenlemek için <b>Torbalar</b>’a dokun.</p>
+        <p class="muted">Her top <b>butona basınca</b> çekilir (Boşluk / → tuşu da olur). Torba 1’den başlayarak takımlar sırayla gelir; rakipler yalnızca kuralı bozmayan (parlayan) toplar arasından çekilir — kura asla çıkmaza girmez. Torbaları düzenlemek için <b>Torbalar</b>’a dokun.</p>
       </div>`;
     return;
   }
@@ -725,7 +778,7 @@ function toast(msg) {
 let edit = null;
 
 function openSetup() {
-  if (S.loop) return;
+  if (S.mode === 'running') return;
   edit = { pots: S.config.pots.map((p) => p.slice()), sel: null };
   $('#fTitle').value = S.config.title;
   const M = edit.pots[0].length;
@@ -796,7 +849,7 @@ function saveSetup(start) {
   }
   $('#setup').close();
   renderAll();
-  if (start) startDraw();
+  if (start) drawNext();
 }
 
 /* --------------------------------- olaylar --------------------------------- */
@@ -808,9 +861,7 @@ function toggleFullscreen() {
 }
 
 function bindEvents() {
-  $('#btnStart').addEventListener('click', startDraw);
-  $('#btnPause').addEventListener('click', togglePause);
-  $('#btnStep').addEventListener('click', stepOne);
+  $('#btnDraw').addEventListener('click', drawNext);
   $('#btnSpeed').addEventListener('click', cycleSpeed);
   $('#btnFinish').addEventListener('click', finishNow);
   $('#btnRestart').addEventListener('click', restart);
@@ -884,13 +935,12 @@ function bindEvents() {
     if ($('#setup').open) return;
     const tag = e.target.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-    if (e.code === 'Space') {
-      if (tag === 'BUTTON') return;
+    // Boşluk / Enter / → / PageDown: sonraki top (sunum kumandaları PageDown ya da → gönderir)
+    if (e.code === 'Space' || e.key === 'Enter' || e.key === 'ArrowRight' || e.key === 'PageDown') {
+      if (tag === 'BUTTON' && (e.code === 'Space' || e.key === 'Enter')) return;
+      if (e.repeat) return;
       e.preventDefault();
-      if (S.mode === 'idle') startDraw();
-      else togglePause();
-    } else if (e.key === 'ArrowRight') {
-      stepOne();
+      drawNext();
     } else if (e.key === 'f' || e.key === 'F') {
       toggleFullscreen();
     }
@@ -952,12 +1002,35 @@ async function init() {
       }
     }
   }
-  if (!loaded) S.teams = teamsOf(S.config);
+  let resumed = false;
+  if (!loaded) {
+    const run = store.get(STORE_RUN);
+    if (run && Array.isArray(run.s) && run.s.length) {
+      try {
+        resumeRun(run);
+        resumed = true;
+      } catch (e) {
+        console.warn(e);
+        store.del(STORE_RUN);
+      }
+    }
+  }
+  if (!loaded && !resumed) S.teams = teamsOf(S.config);
 
   sceneSetup();
   bindEvents();
   setTab('matches');
   renderAll();
+  if (resumed) {
+    syncBallStates();
+    panelRestore();
+    prepareNext();
+    if (!S.nextStep) completeDraw();
+    else {
+      renderControls();
+      setTimeout(() => toast('Yarım kalan kura geri yüklendi — kaldığın yerden devam.'), 400);
+    }
+  }
   document.body.classList.add('ready');
   if (new URLSearchParams(location.search).has('debug')) window.kura = { S, scene, SPEEDS };
 }

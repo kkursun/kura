@@ -128,6 +128,8 @@ export class Draw {
     this.adj = this.teams.map(() => new Set());
     this.cnt = this.teams.map(() => new Array(this.P).fill(0));
     this.edges = [];
+    this.mainDone = new Set(); // torbadan "ana takım" olarak çekilmiş takımlar
+    this.current = null; // rakipleri çekilmekte olan takım
   }
 
   get perTeam() {
@@ -228,32 +230,51 @@ export class Draw {
   }
 
   /**
-   * Tüm kurayı çeker ve adım listesini döndürür.
-   *  { type:'main', team, pot, candidates, existing }  → torbadan takım çekildi
-   *  { type:'opp',  team, opp, pot, candidates }        → o takıma q torbasından rakip çekildi
+   * Sıradaki çekilişin ne olacağını söyler (rastgelelik kullanmaz, durumu değiştirmez).
+   *  { type:'main', pot, candidates }        → p torbasından takım çekilecek
+   *  { type:'opp', team, pot, candidates }   → `team` için q torbasından rakip çekilecek
+   *  null                                    → kura bitti
    */
-  run() {
-    const steps = [];
-    const mainDone = new Set();
-    for (let p = 0; p < this.P; p++) {
-      for (;;) {
-        const pool = this.potTeams[p].filter((t) => !mainDone.has(t) && this.remaining(t) > 0);
-        if (!pool.length) break;
-        const team = pick(pool, this.rng);
-        mainDone.add(team);
-        steps.push({ type: 'main', team, pot: p, candidates: pool, count: pool.length, existing: [...this.adj[team]] });
-        for (let q = 0; q < this.P; q++) {
-          while (this.need(team, q) > 0) {
-            const cands = this.validOpponents(team, q);
-            if (!cands.length) throw new Error('Kura çıkmaza girdi — bu olmamalıydı.');
-            const opp = pick(cands, this.rng);
-            this.addEdge(team, opp);
-            this.edges.push([team, opp]);
-            steps.push({ type: 'opp', team, opp, pot: q, candidates: cands, count: cands.length });
-          }
-        }
+  peek() {
+    const t = this.current;
+    if (t !== null && this.remaining(t) > 0) {
+      for (let q = 0; q < this.P; q++) {
+        if (this.need(t, q) > 0) return { type: 'opp', team: t, pot: q, candidates: this.validOpponents(t, q) };
       }
     }
+    for (let p = 0; p < this.P; p++) {
+      const pool = this.potTeams[p].filter((x) => !this.mainDone.has(x) && this.remaining(x) > 0);
+      if (pool.length) return { type: 'main', pot: p, candidates: pool };
+    }
+    return null;
+  }
+
+  /**
+   * Tek bir top çeker (rastgelelik bu anda kullanılır) ve adımı döndürür; kura bittiyse null.
+   *  { type:'main', team, pot, candidates, count, existing }
+   *  { type:'opp',  team, opp, pot, candidates, count }
+   */
+  next() {
+    const pk = this.peek();
+    if (!pk) return null;
+    const cands = pk.candidates;
+    if (!cands.length) throw new Error('Kura çıkmaza girdi — bu olmamalıydı.');
+    if (pk.type === 'main') {
+      const team = pick(cands, this.rng);
+      this.mainDone.add(team);
+      this.current = team;
+      return { type: 'main', team, pot: pk.pot, candidates: cands, count: cands.length, existing: [...this.adj[team]] };
+    }
+    const opp = pick(cands, this.rng);
+    this.addEdge(pk.team, opp);
+    this.edges.push([pk.team, opp]);
+    return { type: 'opp', team: pk.team, opp, pot: pk.pot, candidates: cands, count: cands.length };
+  }
+
+  /** Tüm kurayı tek seferde çeker (testler ve "Bitir" için). */
+  run() {
+    const steps = [];
+    for (let st = this.next(); st; st = this.next()) steps.push(st);
     return steps;
   }
 
@@ -413,8 +434,9 @@ export function compactSteps(steps) {
   return out;
 }
 
-/** Kısa biçimden kurayı yeniden kurar ve doğrular. Geçersizse hata fırlatır. */
-export function replaySteps(cfg, compact) {
+/** Kısa biçimden kurayı yeniden kurar ve doğrular. Geçersizse hata fırlatır.
+ *  partial: true → yarım kalmış kurayı da kabul eder (kaldığı yerden devam için). */
+export function replaySteps(cfg, compact, { partial = false } = {}) {
   const errs = validateConfig(cfg);
   if (errs.length) throw new Error(errs[0]);
   const d = new Draw(cfg, () => 0);
@@ -422,7 +444,9 @@ export function replaySteps(cfg, compact) {
   const N = d.teams.length;
   const okId = (x) => Number.isInteger(x) && x >= 0 && x < N;
   for (const [main, pool, opps] of compact) {
-    if (!okId(main)) throw new Error('Geçersiz takım');
+    if (!okId(main) || d.mainDone.has(main) || d.remaining(main) <= 0) throw new Error('Geçersiz takım');
+    d.mainDone.add(main);
+    d.current = main;
     steps.push({ type: 'main', team: main, pot: d.teams[main].pot, candidates: [], count: pool, existing: [...d.adj[main]] });
     for (const [opp, n] of opps) {
       if (!okId(opp) || opp === main || d.adj[main].has(opp)) throw new Error('Geçersiz eşleşme');
@@ -433,6 +457,6 @@ export function replaySteps(cfg, compact) {
       steps.push({ type: 'opp', team: main, opp, pot: q, candidates: [], count: n });
     }
   }
-  if (!d.isComplete()) throw new Error('Kura eksik');
+  if (!partial && !d.isComplete()) throw new Error('Kura eksik');
   return { draw: d, steps };
 }

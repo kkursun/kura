@@ -234,10 +234,32 @@ body.ready #scene {
 }
 
 .btn.big {
+  min-width: 250px;
   height: 54px;
   padding: 0 28px;
   font-size: 16px;
   box-shadow: 0 10px 34px -6px rgba(183, 148, 255, 0.55);
+}
+
+.btn.big.is-busy:disabled {
+  opacity: 0.75;
+  box-shadow: none;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .btn.speed {
@@ -317,6 +339,7 @@ body.ready #scene {
 .dp-status small {
   margin-left: 6px;
   color: var(--dim);
+  white-space: nowrap;
 }
 
 .dp-count {

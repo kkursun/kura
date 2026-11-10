@@ -10,6 +10,8 @@
 
 ## Kura nasıl çekiliyor?
 
+Her top **butona basınca** çekilir. Kura kendi kendine ilerlemez ve önceden hesaplanmaz: rastgele seçim butona basıldığı anda yapılır.
+
 1. Torba 1'den rastgele bir takım çekilir.
 2. O takımın her torbadan rakibi sırayla çekilir. Sadece **kuralı bozmayan** toplar parlar ve çekilebilir.
 3. Takımın rakipleri bitince sıradaki takıma geçilir. Torba 1 bitince Torba 2'ye geçilir, ve böyle devam eder. Önceki çekilişlerde zaten belli olan rakipler "önceden" olarak gösterilir.
@@ -30,8 +32,10 @@ Haftaların sırası rastgele belirlenir. İstenirse **ev sahibi / deplasman** d
 ## Kullanım
 
 - **Torbalar**: takım isimlerini düzenle. ⇅ simgelerine sırayla dokunarak iki takımın yerini değiştir. İstersen **Rastgele dağıt**'a bas. Lig adı ve kural da buradan değişir.
-- **Kurayı Başlat** → **Duraklat**, **Sonraki** (adım adım), **1× / 2× / 4×** hız, **Bitir** (kalan kurayı anında tamamlar).
-- Klavye: `Boşluk` başlat/duraklat, `→` sonraki top, `F` tam ekran (projeksiyonda kura için).
+- **Kurayı Başlat** ilk topu çeker. Sonra büyük buton sıradaki çekilişi yazar (ör. "Torba 3'ten rakip çek"). Her basış tam 1 top çeker. Top çekilirken yeni basışlar yok sayılır.
+- **1× / 2× / 4×** animasyon hızını değiştirir. **Bitir** onay sorar, sonra kalan topları animasyonsuz çeker.
+- Klavye: `Boşluk`, `Enter`, `→` ya da `PageDown` sonraki topu çeker, böylece sunum kumandası da çalışır. `F` tam ekran yapar (projeksiyonda kura için).
+- Kura yarıda kalırsa (sayfa yenilenir ya da telefon sekmeyi kapatırsa) açıldığında kaldığı yerden devam eder.
 - Kura bitince: **Metni kopyala** (WhatsApp'a yapıştırmaya hazır), **Linki paylaş** (sonucun tamamı linkin içinde, herkes aynı sonucu görür), **Fikstür** ve **Kura akışı** sekmeleri. Akış sekmesi her çekilişin kaç top arasından yapıldığını gösterir.
 - Son kura tarayıcıda saklanır. Sayfa yenilense de sonuç kaybolmaz.
 
