@@ -1,38 +1,30 @@
 # ERÜ TIP League — 3D Kura Çekimi
 
-16 takım · 4 torba · her takım 4 maç. three.js ile canlı, 3D kura sitesi. Kurulum ya da derleme gerekmez: sadece statik dosyalardan oluşur, GitHub Pages'te doğrudan çalışır.
+16 takım · ilk 8 ve son 8 ayrı · her takım 4 maç. three.js ile canlı, 3D kura sitesi. Kurulum ya da derleme gerekmez: sadece statik dosyalardan oluşur, GitHub Pages'te doğrudan çalışır.
 
 ## Kural
 
-- 4 torba × 4 takım.
-- Her takım **kendi torbasından 1** ve **diğer 3 torbanın her birinden 1** rakiple eşleşir → takım başı 4 maç, toplam 32 maç.
-- Kural sitedeki **Torbalar** ekranından değiştirilebilir (kendi torbasından 0–3, diğer her torbadan 0–4 rakip).
+- Takımlar puan durumuna göre ikiye ayrılır: **İlk 8** ve **Son 8**.
+- Her takım yalnızca **kendi grubundan 4 farklı** rakiple eşleşir. Gruplar arası maç olmaz.
+- Grup başına 16, toplam 32 maç.
+- Rakip sayıları sitedeki **Torbalar** ekranından değiştirilebilir. Eski 4 torbalı paylaşım linkleri açılmaya devam eder.
 
 ## Kura nasıl çekiliyor?
 
 Her top **butona basınca** çekilir. Kura kendi kendine ilerlemez ve önceden hesaplanmaz: rastgele seçim butona basıldığı anda yapılır.
 
-1. Torba 1'den rastgele bir takım çekilir.
-2. O takımın her torbadan rakibi sırayla çekilir. Sadece **kuralı bozmayan** toplar parlar ve çekilebilir.
-3. Takımın rakipleri bitince sıradaki takıma geçilir. Torba 1 bitince Torba 2'ye geçilir, ve böyle devam eder. Önceki çekilişlerde zaten belli olan rakipler "önceden" olarak gösterilir.
+1. İlk 8'den rastgele bir takım çekilir.
+2. O takımın 4 rakibi aynı gruptan sırayla çekilir. Sadece **kuralı bozmayan** toplar parlar ve çekilebilir.
+3. Takımın rakipleri bitince sıradaki takıma geçilir. İlk 8 bitince Son 8'e geçilir. Önceki çekilişlerde zaten belli olan rakipler "önceden" olarak gösterilir.
 
-Her çekilişten önce bilgisayar, kalan eşleşmelerin hâlâ tamamlanabildiğini kontrol eder. Torba içi için geri izleme, torba çiftleri için max-flow kullanılır. Bu yüzden kura **asla çıkmaza girmez**. Her adımda uygun toplar arasından eşit olasılıkla seçim yapılır. Testlerde 4000 kurada her olası eşleşmenin olasılığı beklenen değere (aynı torba 1/3, farklı torba 1/4) oturuyor.
+Her çekilişten önce bilgisayar, kalan eşleşmelerin hâlâ tamamlanabildiğini kontrol eder. Bu yüzden kura **asla çıkmaza girmez**. Her adımda uygun toplar arasından eşit olasılıkla seçim yapılır. Testlerde 4000 kurada gruptaki her olası eşleşmenin olasılığı beklenen değere (4/7) oturuyor.
 
-Varsayılan kuralda fikstür kendiliğinden 4 haftaya bölünür ve her takım her hafta tam 1 maç oynar:
-
-| Hafta | Maçlar |
-| --- | --- |
-| Torba içi | T1–T1, T2–T2, T3–T3, T4–T4 |
-| Çapraz 1 | T1–T2, T3–T4 |
-| Çapraz 2 | T1–T3, T2–T4 |
-| Çapraz 3 | T1–T4, T2–T3 |
-
-Haftaların sırası rastgele belirlenir. İstenirse **ev sahibi / deplasman** da atanır: her takım 2 ev, 2 deplasman oynar.
+Fikstür 4 haftaya bölünür ve her takım her hafta tam 1 maç oynar. İstenirse **ev sahibi / deplasman** da atanır: her takım 2 ev, 2 deplasman oynar.
 
 ## Kullanım
 
-- **Torbalar**: takım isimlerini düzenle. ⇅ simgelerine sırayla dokunarak iki takımın yerini değiştir. İstersen **Rastgele dağıt**'a bas. Lig adı ve kural da buradan değişir.
-- **Kurayı Başlat** ilk topu çeker. Sonra büyük buton sıradaki çekilişi yazar (ör. "Torba 3'ten rakip çek"). Her basış tam 1 top çeker. Top çekilirken yeni basışlar yok sayılır.
+- **Torbalar**: takım isimlerini düzenle. ⇅ simgelerine sırayla dokunarak iki takımın yerini değiştir. Lig adı ve kural da buradan değişir.
+- **Kurayı Başlat** ilk topu çeker. Sonra büyük buton sıradaki çekilişi yazar (ör. "İlk 8'den rakip çek"). Her basış tam 1 top çeker. Top çekilirken yeni basışlar yok sayılır.
 - **1× / 2× / 4×** animasyon hızını değiştirir. **Bitir** onay sorar, sonra kalan topları animasyonsuz çeker.
 - Klavye: `Boşluk`, `Enter`, `→` ya da `PageDown` sonraki topu çeker, böylece sunum kumandası da çalışır. `F` tam ekran yapar (projeksiyonda kura için).
 - Kura yarıda kalırsa (sayfa yenilenir ya da telefon sekmeyi kapatırsa) açıldığında kaldığı yerden devam eder.
@@ -66,7 +58,7 @@ node tests/draw.test.mjs
 | --- | --- |
 | `index.html` | Sayfa iskeleti |
 | `css/style.css` | Tasarım (mobil uyumlu) |
-| `js/teams.js` | **Varsayılan takımlar ve torbalar.** Kalıcı değişiklik için burayı düzenle |
+| `js/teams.js` | **Varsayılan takımlar (puan durumu sırasıyla) ve gruplar.** Kalıcı değişiklik için burayı düzenle |
 | `js/draw.js` | Kura algoritması, fikstür, paylaşım linki |
 | `js/scene.js` | 3D sahne (fanuslar, toplar, kartlar, konfeti) |
 | `js/main.js` | Arayüz ve kura akışı |

@@ -11,11 +11,12 @@ import {
   replaySteps,
   shuffle,
 } from './draw.js';
-import { POT_COLORS, DEFAULT_TEAMS, DEFAULT_TITLE, defaultConfig, chunk } from './teams.js';
+import { POT_COLORS, DEFAULT_TEAMS, DEFAULT_TITLE, GROUP_SIZE, defaultConfig, chunk } from './teams.js';
 
-const STORE_CFG = 'kura:config:v1';
-const STORE_RES = 'kura:result:v1';
-const STORE_RUN = 'kura:run:v1'; // yarım kalan kura
+// v2: ilk 8 / son 8 düzeni. Eski 4 torbalı kayıtlar yeni varsayılanı ezmesin.
+const STORE_CFG = 'kura:config:v2';
+const STORE_RES = 'kura:result:v2';
+const STORE_RUN = 'kura:run:v2'; // yarım kalan kura
 const SPEEDS = [1, 2, 4];
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -23,9 +24,18 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const potColor = (p) => POT_COLORS[p % POT_COLORS.length];
-const potLabel = (p) => `TORBA ${p + 1}`;
-/** "Torba 1'den", "Torba 3'ten" … */
-const fromPot = (p) => `Torba ${p + 1}${["'dan", "'den", "'den", "'ten", "'ten", "'ten", "'dan", "'den", "'den", "'dan"][(p + 1) % 10]}`;
+/** Tam iki torba varsa bunlar puan durumunun ilk ve son yarısıdır. */
+const twoGroups = () => S.config.pots.length === 2;
+/** Gruplar birbirinden tamamen ayrı mı? (İlk 8 kendi arasında, son 8 kendi arasında) */
+const isSplit = () => twoGroups() && S.config.cross === 0;
+/** "İlk 8" / "Son 8" ya da "Torba 3" */
+const potName = (p) => (twoGroups() ? `${p ? 'Son' : 'İlk'} ${S.config.pots[p].length}` : `Torba ${p + 1}`);
+const potLabel = (p) => potName(p).toLocaleUpperCase('tr');
+const potTag = (p) => (twoGroups() ? potName(p) : `T${p + 1}`);
+/** Rakibin torba etiketi; gruplar ayrıyken hep aynı olacağı için yazılmaz. */
+const oppTag = (p, el) => (isSplit() ? '' : `<${el}>${potTag(p)}</${el}>`);
+/** "İlk 8'den", "Torba 1'den", "Torba 3'ten" … */
+const fromPot = (p) => `${potName(p)}${["'dan", "'den", "'den", "'ten", "'ten", "'ten", "'dan", "'den", "'den", "'dan"][(twoGroups() ? S.config.pots[p].length : p + 1) % 10]}`;
 
 const store = {
   get(k) {
@@ -100,6 +110,7 @@ function sceneSetup() {
 
 function ruleSentence(cfg, html = true) {
   const b = (s) => (html ? `<b>${s}</b>` : s);
+  if (isSplit()) return `${b(potName(0))} kendi arasında, ${b(potName(1))} kendi arasında: her takım grubundan ${b(`${cfg.own} farklı rakiple`)} eşleşir.`;
   const parts = [];
   if (cfg.own) parts.push(b(`kendi torbasından ${cfg.own}`));
   if (cfg.cross && cfg.pots.length > 1) parts.push(b(`diğer her torbadan ${cfg.cross}`));
@@ -503,21 +514,30 @@ function weekGroups() {
   return out;
 }
 
+/** Gruplar ayrıysa maçları "İlk 8" ve "Son 8" diye böler. */
+function splitByGroup(matches) {
+  if (!isSplit()) return [{ title: null, pot: 0, matches }];
+  return [0, 1].map((p) => ({ title: potName(p), pot: p, matches: matches.filter((m) => S.teams[m.home].pot === p) }));
+}
+
 function resultText() {
   const c = S.config;
   const name = (t) => S.teams[t].name;
-  const L = [`🏆 ${c.title} — Kura Sonuçları`, `${S.teams.length} takım · ${c.pots.length} torba · her takım ${perTeam()} maç`, ''];
+  const L = [`🏆 ${c.title} — Kura Sonuçları`, `${S.teams.length} takım · ${isSplit() ? `${potName(0)} ve ${potName(1)} ayrı` : `${c.pots.length} torba`} · her takım ${perTeam()} maç`, ''];
   c.pots.forEach((_, p) => {
     L.push(`🎱 ${potLabel(p)}`);
     S.teams
       .filter((t) => t.pot === p)
-      .forEach((t) => L.push(`• ${t.name}: ${sortedOpps(t.id).map((o) => `${name(o)} (T${S.teams[o].pot + 1})`).join(', ')}`));
+      .forEach((t) => L.push(`• ${t.name}: ${sortedOpps(t.id).map((o) => (isSplit() ? name(o) : `${name(o)} (${potTag(S.teams[o].pot)})`)).join(', ')}`));
     L.push('');
   });
   L.push(`📅 FİKSTÜR${S.fixture.homeAway ? ' (ilk yazılan ev sahibi)' : ''}`);
   for (const g of weekGroups()) {
     L.push(`— ${g.title}${g.label ? ` (${g.label})` : ''} —`);
-    g.matches.forEach((m) => L.push(`${name(m.home)} - ${name(m.away)}`));
+    for (const part of splitByGroup(g.matches)) {
+      if (part.title) L.push(`${part.title}:`);
+      part.matches.forEach((m) => L.push(`${name(m.home)} - ${name(m.away)}`));
+    }
     L.push('');
   }
   L.push(location.origin + location.pathname);
@@ -582,10 +602,10 @@ function renderPanel() {
     dp.innerHTML = `
       <div class="dp-intro">
         <div class="dp-chips">
-          <span>${S.teams.length} takım</span><span>${c.pots.length} torba</span><span>Takım başı ${perTeam()} maç</span><span>Toplam ${totalMatches()} maç</span>
+          <span>${S.teams.length} takım</span><span>${isSplit() ? `${potName(0)} / ${potName(1)}` : `${c.pots.length} torba`}</span><span>Takım başı ${perTeam()} maç</span><span>Toplam ${totalMatches()} maç</span>
         </div>
         <p>${ruleSentence(c)}</p>
-        <p class="muted">Her top <b>butona basınca</b> çekilir (Boşluk / → tuşu da olur). Torba 1’den başlayarak takımlar sırayla gelir; rakipler yalnızca kuralı bozmayan (parlayan) toplar arasından çekilir — kura asla çıkmaza girmez. Torbaları düzenlemek için <b>Torbalar</b>’a dokun.</p>
+        <p class="muted">Her top <b>butona basınca</b> çekilir (Boşluk / → tuşu da olur). ${fromPot(0)} başlayarak takımlar sırayla gelir; rakipler yalnızca kuralı bozmayan (parlayan) toplar arasından çekilir — kura asla çıkmaza girmez. Torbaları düzenlemek için <b>Torbalar</b>’a dokun.</p>
       </div>`;
     return;
   }
@@ -616,7 +636,7 @@ function panelBuild(pot) {
   let slots = '';
   for (let q = 0; q < c.pots.length; q++) {
     for (let j = 0; j < reqFor(pot, q); j++) {
-      slots += `<div class="slot" data-pot="${q}" style="--pc:${potColor(q)}"><span class="pb">T${q + 1}${q === pot ? ' · kendi' : ''}</span><span class="nm"></span></div>`;
+      slots += `<div class="slot" data-pot="${q}" style="--pc:${potColor(q)}"><span class="pb">${isSplit() ? `${j + 1}. rakip` : `${potTag(q)}${q === pot ? ' · kendi' : ''}`}</span><span class="nm"></span></div>`;
     }
   }
   $('#drawPanel').innerHTML = `
@@ -689,8 +709,8 @@ function renderMatches() {
           const o = inQ[j];
           chips +=
             o === undefined
-              ? `<span class="opp empty" style="--pc:${potColor(q)}"><b>T${q + 1}</b><span>—</span></span>`
-              : `<span class="opp${flash.has(`${t.id}-${o}`) ? ' flash' : ''}" style="--pc:${potColor(q)}"><b>T${q + 1}</b><span>${esc(S.teams[o].name)}</span></span>`;
+              ? `<span class="opp empty" style="--pc:${potColor(q)}">${oppTag(q, 'b')}<span>—</span></span>`
+              : `<span class="opp${flash.has(`${t.id}-${o}`) ? ' flash' : ''}" style="--pc:${potColor(q)}">${oppTag(q, 'b')}<span>${esc(S.teams[o].name)}</span></span>`;
         }
       }
       html += `<div class="team-card${t.id === cur ? ' is-main' : ''}${done && S.mode !== 'done' ? ' is-done' : ''}">
@@ -718,10 +738,13 @@ function renderFixture() {
   else if (S.fixture.homeAway) html += '<p class="note">Soldaki takım ev sahibi.</p>';
   for (const g of weekGroups()) {
     html += `<section class="week"><h3><span>${g.title}</span>${g.label ? `<small>${esc(g.label)}</small>` : ''}</h3>`;
-    for (const m of g.matches)
-      html += `<div class="fx"><span class="t home"><span class="tn">${name(m.home)}</span>${dot(m.home)}</span><span class="vs">${
+    for (const part of splitByGroup(g.matches)) {
+      if (part.title) html += `<h4 class="fx-group" style="--pc:${potColor(part.pot)}">${part.title}</h4>`;
+      for (const m of part.matches)
+        html += `<div class="fx"><span class="t home"><span class="tn">${name(m.home)}</span>${dot(m.home)}</span><span class="vs">${
         S.fixture.homeAway ? '–' : 'vs'
       }</span><span class="t away">${dot(m.away)}<span class="tn">${name(m.away)}</span></span></div>`;
+    }
     html += '</section>';
   }
   el.innerHTML = html;
@@ -740,13 +763,13 @@ function renderLog() {
     if (e.type === 'main') {
       n++;
       const pre = e.existing.length
-        ? `<div class="lg-pre">Önceden belli: ${e.existing.map((o) => `${name(o)} <em>T${S.teams[o].pot + 1}</em>`).join(', ')}</div>`
+        ? `<div class="lg-pre">Önceden belli: ${e.existing.map((o) => `${name(o)} ${oppTag(S.teams[o].pot, 'em')}`.trim()).join(', ')}</div>`
         : '';
       html += `<li class="lg-main" style="--pc:${potColor(e.pot)}"><span class="lg-n">${n}</span><div><b>${name(e.team)}</b> <small>${potLabel(
         e.pot,
       )} · ${e.count} top arasından</small>${pre}</div></li>`;
     } else {
-      html += `<li class="lg-opp" style="--pc:${potColor(e.pot)}"><span class="lg-arrow">↳</span><em>T${e.pot + 1}</em> <b>${name(e.opp)}</b> <small>${
+      html += `<li class="lg-opp" style="--pc:${potColor(e.pot)}"><span class="lg-arrow">↳</span>${oppTag(e.pot, 'em')} <b>${name(e.opp)}</b> <small>${
         e.count === 1 ? 'tek uygun top' : `${e.count} uygun top arasından`
       }</small></li>`;
     }
@@ -790,6 +813,8 @@ function openSetup() {
   $('#setupErrors').innerHTML = '';
   renderPotsEdit();
   updateRuleSum();
+  // bu ikisi takımları gruplar arasında karıştırır; ilk 8 / son 8 ayrımında gösterme
+  $('#btnShufflePots').hidden = $('#btnSortPots').hidden = isSplit();
   $('#setup').showModal();
 }
 
@@ -827,7 +852,7 @@ function updateRuleSum() {
   const k = matchesPerTeam(cfg);
   $('#ruleSum').innerHTML = errs.length
     ? `<span class="bad">${esc(errs[0])}</span>`
-    : `Her takım <b>${k} maç</b> yapar · toplam <b>${(n * k) / 2} maç</b>${k === 4 && cfg.own === 1 && cfg.cross === 1 ? ' <span class="tag">önerilen</span>' : ''}`;
+    : `Her takım <b>${k} maç</b> yapar · toplam <b>${(n * k) / 2} maç</b>${cfg.pots.length === 2 && cfg.own === 4 && cfg.cross === 0 ? ' <span class="tag">önerilen</span>' : ''}`;
 }
 
 function saveSetup(start) {
@@ -920,7 +945,7 @@ function bindEvents() {
     renderPotsEdit();
   });
   $('#btnDefaultPots').addEventListener('click', () => {
-    edit.pots = chunk(DEFAULT_TEAMS, 4);
+    edit.pots = chunk(DEFAULT_TEAMS, GROUP_SIZE);
     edit.sel = null;
     renderPotsEdit();
     updateRuleSum();

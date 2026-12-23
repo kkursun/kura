@@ -1,7 +1,8 @@
 // Kura algoritması — DOM'dan bağımsızdır, Node ile test edilebilir.
 //
 // Kural: P torba × M takım. Her takım kendi torbasından `own`, diğer her
-// torbadan `cross` rakiple eşleşir. (Varsayılan: 4×4, own=1, cross=1 → 4 maç.)
+// torbadan `cross` rakiple eşleşir. (Varsayılan: 2×8, own=4, cross=0 → 4 maç,
+// yani ilk 8 ve son 8 birbirinden ayrı.)
 //
 // Kısıtlar (takım, torba) çiftleri üzerinde olduğu için problem birbirinden
 // bağımsız küçük parçalara ayrılır:

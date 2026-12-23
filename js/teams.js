@@ -2,24 +2,27 @@
 
 export const DEFAULT_TITLE = 'ERÜ TIP League';
 
+// Puan durumu sırasıyla: ilk 8 bir grup, son 8 bir grup.
 export const DEFAULT_TEAMS = [
-  'ARTERSENAL FK',
-  'AXON VILLA',
-  'BINGO',
-  'CPR',
-  'EMEKLILER FK',
-  'GLASGOW FC',
-  'GUNNERS',
-  'JUVENTUS FC',
-  'KAYCELONA',
-  'MED GIRONA',
   'MORPA',
-  'NAKAZAT',
-  'OLYMPIQUE VERTEBRA',
-  'PULSENAL FK',
+  'GLASGOW FC',
+  'KAYCELONA',
+  'EMEKLILER FK',
+  'AXON VILLA',
+  'MED GIRONA',
+  'CPR',
+  'JUVENTUS FC',
   'REAL MEDRID',
+  'ARTERSENAL FK',
+  'GUNNERS',
+  'BINGO',
   'TRUVA FC',
+  'PULSENAL FK',
+  'OLYMPIQUE VERTEBRA',
+  'NAKAZAT',
 ];
+
+export const GROUP_SIZE = 8;
 
 export const POT_COLORS = ['#f7c948', '#b794ff', '#3fd3e3', '#ff7088'];
 
@@ -32,9 +35,9 @@ export function chunk(list, size) {
 export function defaultConfig() {
   return {
     title: DEFAULT_TITLE,
-    pots: chunk(DEFAULT_TEAMS, 4),
-    own: 1, // kendi torbasından rakip sayısı
-    cross: 1, // diğer her torbadan rakip sayısı
+    pots: chunk(DEFAULT_TEAMS, GROUP_SIZE),
+    own: 4, // kendi grubundan rakip sayısı
+    cross: 0, // diğer gruptan rakip sayısı (0 = gruplar tamamen ayrı)
     homeAway: false, // ev sahibi / deplasman ata
   };
 }

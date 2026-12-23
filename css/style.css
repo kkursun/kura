@@ -715,6 +715,14 @@ body.ready #scene {
   color: var(--muted);
 }
 
+.fx-group {
+  margin: 10px 2px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--pc);
+}
+
 .fx {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
